@@ -14,8 +14,13 @@ server.listen(0,'127.0.0.1')
 await once(server,'listening')
 t.after(()=>server.close())
 const base='http://127.0.0.1:'+server.address().port,screen=crypto.randomUUID()
+const health=await fetch(base+'/health',{method:'HEAD'})
+assert.equal(health.status,200)
+assert.equal(health.headers.get('x-quiz-revision'),process.env.RENDER_GIT_COMMIT||null)
 for(const p of ['/','/phone','/qr.js','/images/0.webp','/voice/1.wav']){
-let r=await fetch(base+p);assert.equal(r.status,200,p);await r.arrayBuffer()}
+let r=await fetch(base+p);assert.equal(r.status,200,p)
+assert.match(r.headers.get('cache-control'),/no-cache|no-store/)
+await r.arrayBuffer()}
 async function post(p,b){let r=await fetch(base+'/quiz-api/'+p,{method:'POST',headers:{'content-type':'application/json',origin:base},body:JSON.stringify(b)});if(!r.ok)throw Error(p+' '+r.status+' '+(await r.text()).slice(0,120));return r.json()}
 let {invite}=await post('invite',{screen})
 try{

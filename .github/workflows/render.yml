@@ -1,0 +1,43 @@
+name: Publish quiz to Render
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: render-production
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test game and remote
+        run: |
+          for file in public/*.js; do node --check "$file"; done
+          node --test
+      - name: Deploy tested commit
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$HOOK"
+          curl --fail --silent --show-error --max-time 45 -X POST "${HOOK}&ref=${GITHUB_SHA}" -o /dev/null
+      - name: Check live revision
+        run: |
+          for attempt in {1..45}; do
+            revision=$(curl -fsSI --max-time 10 https://victorina-quiz-vp9r.onrender.com/health | tr -d '\r' | awk 'tolower($1)=="x-quiz-revision:" {print $2}') || true
+            if [ "$revision" = "$GITHUB_SHA" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Render did not serve the tested commit in time."
+          exit 1
