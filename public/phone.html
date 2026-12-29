@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Пульт · Ну это я знаю!</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0d1d;color:white;font:16px/1.35 system-ui,sans-serif;color-scheme:dark;overflow-wrap:anywhere}
+main{width:min(94%,600px);margin:auto;padding:16px 3px 48px}
+header,.row,.tools{display:flex;align-items:center;justify-content:space-between;gap:7px}
+header{margin-bottom:16px}header b{font-size:21px;letter-spacing:-.7px}b i,h1{color:#ffda62}small{color:#bfc0dc;font-size:14px}
+section,details{padding:14px;border:1px solid #444172;background:linear-gradient(140deg,#2c2d5a,#181932);border-radius:18px;margin:12px 0}
+h1{font-size:clamp(25px,7vw,38px);margin:7px 0;letter-spacing:-.04em;line-height:1.13}
+h2{font-size:20px;margin:12px 0}p{margin:9px 0;color:#e5e6f4}
+#state{font-size:13px;color:#90e6d3}#error{position:sticky;top:6px;z-index:2;background:#782744;border-radius:12px}#error:not(:empty){padding:12px}
+button,input,select{font:inherit;font-weight:600;background:#242541;border:1px solid #444571;border-radius:12px;padding:10px;color:inherit;width:100%;min-height:46px;min-width:0;touch-action:manipulation}
+button:active{filter:brightness(1.45)}button:disabled{opacity:.34}
+button span{display:block;font-size:14px;color:#c6c7ec}
+.gold,.active{background:#ffda62;color:#211b13;border-color:#ffeaa4}
+.yes{background:#166250;border-color:#36c59c}.no{background:#852f4c;border-color:#e96e90}
+.tools{margin:14px 0;flex-wrap:wrap}.tools button{flex:1;font-size:14px;padding:8px 6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}
+.topic{font-weight:650;font-size:15px;margin-top:12px}.prices{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:5px}
+.prices button{color:#ffda62;background:#2c2e62;padding:7px 1px;font-weight:800;font-size:17px}
+summary{cursor:pointer;font-weight:650}label{display:block;color:#cecee9;margin:12px 0 6px}
+input,select{background:#14162e;margin:4px 0}
+#clock{font-variant-numeric:tabular-nums}.timer{width:auto;white-space:nowrap;flex-shrink:0}
+</style>
+<main><header><b>Пульт ведущего<i>!</i></b><small id="state">Подключение…</small></header>
+<div id="error" role="alert"></div><div id="remote"></div></main><script src="phone.js"></script></html>
