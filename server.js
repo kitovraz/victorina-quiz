@@ -27,7 +27,7 @@ export const server=createServer(async(req,res)=>{
     if(['GET','HEAD'].includes(req.method)){
       if(path==='/health')return res.end('ok')
       const file=aliases.get(path)||path
-      if(!/^\/(index\.html|phone\.html|key\.html|style\.css|qr-license\.txt|(game|bridge|pack|phone|qr)\.js|images\/\d+\.webp|voice\/(test|\d+)\.wav)$/.test(file))return fail(404)
+      if(!/^\/(index\.html|phone\.html|key\.html|style\.css|qr-license\.txt|(game|bridge|pack|phone|qr|print)\.js|images\/\d+\.webp|voice\/(test|\d+)\.wav)$/.test(file))return fail(404)
       const data=await readFile(new URL('./public'+file,import.meta.url))
       if(/\.(webp|wav)$/.test(file))res.setHeader('Cache-Control','public,max-age=86400')
       return res.writeHead(200,{'Content-Type':types[file.split('.').pop()],'Content-Length':data.length}).end(data)
@@ -43,3 +43,4 @@ export const server=createServer(async(req,res)=>{
   }catch(e){fail(e.code==='ENOENT'?404:400)}
 })
 if(import.meta.main)server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('Quiz online'))
+
