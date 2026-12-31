@@ -14,7 +14,7 @@ export async function relay(req,db){
  if(!b||typeof b!=='object')return deny()
  const {screen,token}=b
  const query=(sql,...args)=>db.prepare(sql).bind(...args)
- const now=Date.now(),ttl=now+1800000
+ const now=Date.now(),ttl=now+86400000
  if(route==='join'){
   if(!valid(b.invite))return deny()
   const key=random(),code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)

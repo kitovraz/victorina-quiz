@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+.resumeRemote{display:block;text-align:center;padding:13px 10px;margin-bottom:12px;background:#ffda62;color:#211b13;border-radius:12px;font-weight:700;text-decoration:none}
 :root{color-scheme:dark;font:16px "Segoe UI",Arial,sans-serif;color:#f8f8ff;background:#0b0c1a;--yellow:#ffda62;--stroke:#30324c}
 body{margin:0;background:radial-gradient(ellipse at 50% 25%,#20214a70,transparent 70%),#0c0d1d}
 main{width:min(94%,1560px);margin:auto;min-height:100dvh;display:flex;flex-direction:column;padding:clamp(15px,3vh,36px) 0}

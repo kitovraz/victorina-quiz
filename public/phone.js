@@ -1,6 +1,21 @@
 const $=id=>document.getElementById(id)
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-let token=sessionStorage.getItem('host'),invite=location.hash.slice(1),reading=false,sending=false,model,epoch=0
+function storedRemote(){
+ try{return JSON.parse(localStorage.getItem('quizRemote'))}catch{return null}
+}
+const savedRemote=storedRemote()
+const resume=savedRemote?.until>Date.now()?savedRemote:null
+let token=resume?.token||sessionStorage.getItem('host'),boot=resume?.boot||sessionStorage.hostBoot
+let invite=location.hash.slice(1),reading=false,sending=false,model,epoch=0,storedAt=0
+function rememberRemote(duration){
+ try{
+  storedAt=Date.now()
+  localStorage.setItem('quizRemote',JSON.stringify({token,boot,until:storedAt+duration}))
+  sessionStorage.removeItem('host')
+  sessionStorage.removeItem('hostBoot')
+ }catch{}
+}
+if(savedRemote&&!resume)localStorage.removeItem('quizRemote')
 let draft
 const can=a=>model.commands.includes(a)
 const name=i=>esc(model.names[i])
@@ -63,13 +78,20 @@ function notice(status,title,text){
  $('remote').innerHTML='<section><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p></section>'
 }
 function display(msg){
- if(!msg){token=null;sessionStorage.removeItem('host');sessionStorage.removeItem('hostBoot');return notice('Нет доступа','Сканируйте новый QR-код','На компьютере откройте «Ведущему».')}
- if(msg.reconnecting)return notice('Переподключение','Ждём экран игры','Оставьте игру открытой на компьютере. Пульт подключится автоматически.')
- if(msg.boot)sessionStorage.hostBoot=msg.boot
+ if(!msg){
+  if(token&&storedRemote()?.token===token)localStorage.removeItem('quizRemote')
+  token=null;sessionStorage.removeItem('host');sessionStorage.removeItem('hostBoot')
+  return notice('Нет доступа','Сканируйте новый QR-код','На компьютере откройте «Ведущему».')
+ }
+ if(msg.reconnecting)return notice('Переподключение','Ждём экран игры','Откройте сайт на компьютере в том же браузере. Пульт подключится автоматически.')
+ if(msg.live&&msg.boot&&(boot!==msg.boot||Date.now()-storedAt>60000)){
+  boot=msg.boot
+  rememberRemote(86400000)
+ }
  if(msg.code){
   return notice('Сверка кода',msg.code,'Подтвердите совпадение на компьютере в окне «Ведущему».')
  }
- if(!msg.live||!msg.state?.rev)return notice('Нет связи','Ждём компьютер','Оставьте вкладку игры открытой на экране.')
+ if(!msg.live||!msg.state?.rev)return notice('Нет связи','Ждём компьютер','Откройте игру в том же браузере на компьютере. Счёт и текущий вопрос сохранятся.')
  $('state').textContent='● Подключено'
  const m=msg.state
  if(model?.rev===m.rev){
@@ -99,11 +121,11 @@ async function update(){
  try{
   if(invite){
    const join=await request('join',{invite})
-   if(join){token=join.token;sessionStorage.setItem('host',token);sessionStorage.hostBoot=join.boot}
+   if(join){token=join.token;boot=join.boot;rememberRemote(90000);storedAt=0}
    history.replaceState(null,'','/phone')
    invite=''
   }
-  const msg=token?await request('current',{token,boot:sessionStorage.hostBoot}):null
+  const msg=token?await request('current',{token,boot}):null
   if(n===epoch)display(msg)
  }catch{if(n===epoch)notice('Нет связи','Восстанавливаем связь…','Проверьте интернет. Пульт повторит подключение автоматически.')}
  finally{reading=false}

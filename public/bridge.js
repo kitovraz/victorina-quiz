@@ -4,18 +4,31 @@ async function desktopPost(path,body={}){
  if(!response.ok)throw Error()
  return response.json()
 }
-const screenId=phoneMode?(sessionStorage.quizScreen ||= crypto.randomUUID()):''
-let last='',lastTime=0,enabled=sessionStorage.quizLinked==='yes'
-let link=JSON.parse(sessionStorage.getItem('quizLink')||'null')
+const retention=86400000
+function storedScreen(){
+ try{return JSON.parse(localStorage.getItem('quizDisplay'))}catch{return null}
+}
+const savedScreen=storedScreen()
+const resume=savedScreen?.until>Date.now()?savedScreen:null
+const screenId=resume?.screen||sessionStorage.quizScreen||crypto.randomUUID()
+let link=resume?.link||JSON.parse(sessionStorage.getItem('quizLink')||'null')
+let last='',lastTime=0,enabled=!!link,storedAt=0
+function persistScreen(){
+ try{
+  storedAt=Date.now()
+  localStorage.setItem('quizDisplay',JSON.stringify({screen:screenId,link,until:storedAt+retention}))
+ }catch{}
+}
+if(savedScreen&&!resume)localStorage.removeItem('quizDisplay')
+if(link&&!resume)persistScreen()
+for(const name of ['quizLinked','quizLink','quizScreen'])sessionStorage.removeItem(name)
 function saveLink(next){
  link=next
  enabled=connected=!!link
  if(link){
-  sessionStorage.quizLinked='yes'
-  sessionStorage.quizLink=JSON.stringify(link)
+  persistScreen()
  }else{
-  sessionStorage.removeItem('quizLinked')
-  sessionStorage.removeItem('quizLink')
+  if(storedScreen()?.screen===screenId)localStorage.removeItem('quizDisplay')
   last='';ack=null
  }
 }
@@ -96,6 +109,7 @@ async function syncPhone(){
   }
   if(!result.paired){saveLink(null);return}
   if(link&&result.boot!==link.boot)saveLink({...link,boot:result.boot})
+  if(link&&Date.now()-storedAt>60000)persistScreen()
   if(send){last=key;lastTime=Date.now()}
   connected=true
   const cmd=result.command
@@ -110,6 +124,11 @@ async function syncPhone(){
  }
 }
 if(phoneMode){
+ window.addEventListener('storage',e=>{
+  if(e.key==='quizDisplay'&&link&&storedScreen()?.link?.token!==link.token){
+   link=null;enabled=connected=false;ack=null
+  }
+ })
  const pulse=()=>{syncPhone();setTimeout(pulse,connected?280:1800)}
  pulse()
  modal.addEventListener('close',screenChanged)
@@ -146,7 +165,7 @@ async function pairing(method,body={},initial=false){
   if(info.paired){
    if(info.token)saveLink({token:info.token,boot:info.boot})
    last='';if(method==='allow'){modal.close();syncPhone();return}
-   view.innerHTML='<p>Телефон подключён. Пульт активен. Закройте это окно, чтобы продолжить игру.</p>'+btn('unpair','Отключить телефон','bad')
+   view.innerHTML='<p>Телефон подключён. Если закроете вкладку, откройте сайт в том же браузере. На телефоне нажмите «Вернуться к пульту ведущего».</p><small>Подключение запоминается на сутки после последней связи. На чужом компьютере отключите телефон после игры.</small>'+btn('unpair','Отключить телефон','bad')
    syncPhone()
   }else if(info.code){
    view.innerHTML='<p>Сравните этот код с кодом на своём телефоне. Подтвердите, только если они совпадают.</p><h1>'+info.code+'</h1>'+btn('allow:'+info.code,'Подключить','primary')+btn('newqr','Отклонить')

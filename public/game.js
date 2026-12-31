@@ -31,7 +31,8 @@ function fresh(names,total=60,rotate=false,teams=false){
 }
 let s,historyList=[],draft,audio
 try{[s,historyList]=JSON.parse(localStorage.getItem('quiz60-v1'))}catch{}
-let lobby=!s||(s.view==='board'&&!s.done.length&&sessionStorage.quizStarted!=='yes')
+// Only a started game is saved, including the board before its first question.
+let lobby=!s
 s??=fresh(['Игрок 1','Игрок 2','Игрок 3'])
 let form
 function configure(){
@@ -41,7 +42,7 @@ function configure(){
 if(lobby)configure()
 const topicAt=row=>s.topics?.[row]??row
 const actual=id=>id===60?60:topicAt(Math.floor(id/5))*5+id%5
-function save(){if(lobby)return;try{localStorage.setItem('quiz60-v1',JSON.stringify([s,historyList]));sessionStorage.quizStarted='yes'}catch{}}
+function save(){if(lobby)return;try{localStorage.setItem('quiz60-v1',JSON.stringify([s,historyList]))}catch{}}
 function remember(){historyList.push(structuredClone(s));if(historyList.length>30)historyList.shift()}
 function beep(freq){
  if(!s.sound||!window.AudioContext)return
@@ -127,7 +128,9 @@ modal.addEventListener('close',silence)
 window.addEventListener('pagehide',silence)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()})
 function header(){
- return `<header><div class="brand"><b>ϟ</b>Ну это я знаю<span>!</span></div>
+ let remote=false
+ try{remote=JSON.parse(localStorage.getItem('quizRemote'))?.until>Date.now()}catch{}
+ return `${remote?'<a class="resumeRemote" href="/phone">Вернуться к пульту ведущего →</a>':''}<header><div class="brand"><b>ϟ</b>Ну это я знаю<span>!</span></div>
  <nav>${lobby?'':tool('undo','undo','Отменить действие',!historyList.length)}${btn('host',icon('phones')+'<span>Ведущему</span>','host','aria-label="Ведущему"')}${tool('help','help','Правила')}${tool('sound',s.sound?'sound':'mute',s.sound?'Выключить игровые сигналы':'Включить игровые сигналы')}${tool('full','full','На весь экран')}${lobby?'':btn('setup',icon('people')+'<span>'+(s.teams?'Команды':'Игроки')+'</span> '+s.names.length,'setup')}</nav></header>`
 }
 function board(){
