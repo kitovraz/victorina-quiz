@@ -6,6 +6,19 @@ async function desktopPost(path,body={}){
 }
 const screenId=phoneMode?(sessionStorage.quizScreen ||= crypto.randomUUID()):''
 let last='',lastTime=0,enabled=sessionStorage.quizLinked==='yes'
+let link=JSON.parse(sessionStorage.getItem('quizLink')||'null')
+function saveLink(next){
+ link=next
+ enabled=connected=!!link
+ if(link){
+  sessionStorage.quizLinked='yes'
+  sessionStorage.quizLink=JSON.stringify(link)
+ }else{
+  sessionStorage.removeItem('quizLinked')
+  sessionStorage.removeItem('quizLink')
+  last='';ack=null
+ }
+}
 let sending=false,again=false,connected=false,ack=null,revision=0
 const epoch=phoneMode?crypto.randomUUID():''
 const allowed=/^(undo|sound|setup|back|begin|rename|round|board|open|pick|stake|auction|buzz|yes|no|pass|release|reveal|mark|finish|settle|next|pause|final|bet|last)(:\d+)?$/
@@ -73,9 +86,18 @@ async function syncPhone(){
  try{
   const state=snapshot(),key=state.rev+'-'+state.time+'-'+ack?.id
   const send=key!==last||Date.now()-lastTime>5000
-  const result=await desktopPost('sync',send?{state,ack}:{})
+  const previous=link
+  let result=await desktopPost('sync',send?{state,ack}:{})
+  if(previous!==link)return
+  if(!result.paired&&link&&result.boot!==link.boot){
+   connected=false
+   result=await desktopPost('sync',{state,ack,...link})
+   if(previous!==link)return
+  }
+  if(!result.paired){saveLink(null);return}
+  if(link&&result.boot!==link.boot)saveLink({...link,boot:result.boot})
   if(send){last=key;lastTime=Date.now()}
-  connected=result.paired;if(!connected){enabled=false;sessionStorage.removeItem('quizLinked')}
+  connected=true
   const cmd=result.command
   if(cmd&&cmd.id!==ack?.id){
    ack={id:cmd.id}
@@ -106,13 +128,25 @@ async function pairing(method,body={},initial=false){
  const view=document.querySelector('#pairing'),v=version
  if(!view)return
  try{
+  if(method==='stop'||method==='invite')saveLink(null)
   let info=await desktopPost(method,body)
   if(v!==version)return
-  if(initial&&!info.invite&&!info.code&&!info.paired)info=await desktopPost('invite')
+  if(initial&&!info.invite&&!info.code&&!info.paired){
+   if(link){
+    await desktopPost('sync',{state:snapshot(),...link})
+    info=await desktopPost('status')
+   }
+   if(v!==version)return
+   if(!info.paired&&!info.invite&&!info.code){
+    saveLink(null)
+    info=await desktopPost('invite')
+   }
+  }
   if(v!==version)return
   if(info.paired){
-   enabled=true;connected=true;sessionStorage.quizLinked='yes';last='';if(method==='allow'){modal.close();syncPhone();return}
-   view.innerHTML='<p>'+(info.paired?'Телефон подключён. Пульт активен. Закройте это окно, чтобы продолжить игру.':'Ожидаем телефон. Откройте на нём вкладку ведущего.')+'</p>'+btn('unpair','Отключить телефон','bad')
+   if(info.token)saveLink({token:info.token,boot:info.boot})
+   last='';if(method==='allow'){modal.close();syncPhone();return}
+   view.innerHTML='<p>Телефон подключён. Пульт активен. Закройте это окно, чтобы продолжить игру.</p>'+btn('unpair','Отключить телефон','bad')
    syncPhone()
   }else if(info.code){
    view.innerHTML='<p>Сравните этот код с кодом на своём телефоне. Подтвердите, только если они совпадают.</p><h1>'+info.code+'</h1>'+btn('allow:'+info.code,'Подключить','primary')+btn('newqr','Отклонить')
@@ -127,7 +161,7 @@ async function pairing(method,body={},initial=false){
   }
   poll=setTimeout(()=>pairing('status'),1000)
  }catch{
-  if(v===version)view.innerHTML='<p>Нет связи. Проверьте интернет.</p>'+btn('newqr','Повторить')
+  if(v===version)view.innerHTML='<p>Нет связи. Проверьте интернет.</p>'+btn('host','Повторить')
  }
 }
 modal.addEventListener('click',e=>{

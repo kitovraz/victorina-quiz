@@ -31,7 +31,7 @@ function fresh(names,total=60,rotate=false,teams=false){
 }
 let s,historyList=[],draft,audio
 try{[s,historyList]=JSON.parse(localStorage.getItem('quiz60-v1'))}catch{}
-let lobby=!s||(s.view==='board'&&!s.done.length)
+let lobby=!s||(s.view==='board'&&!s.done.length&&sessionStorage.quizStarted!=='yes')
 s??=fresh(['Игрок 1','Игрок 2','Игрок 3'])
 let form
 function configure(){
@@ -41,7 +41,7 @@ function configure(){
 if(lobby)configure()
 const topicAt=row=>s.topics?.[row]??row
 const actual=id=>id===60?60:topicAt(Math.floor(id/5))*5+id%5
-function save(){if(lobby)return;try{localStorage.setItem('quiz60-v1',JSON.stringify([s,historyList]))}catch{}}
+function save(){if(lobby)return;try{localStorage.setItem('quiz60-v1',JSON.stringify([s,historyList]));sessionStorage.quizStarted='yes'}catch{}}
 function remember(){historyList.push(structuredClone(s));if(historyList.length>30)historyList.shift()}
 function beep(freq){
  if(!s.sound||!window.AudioContext)return
@@ -218,8 +218,11 @@ function welcome(){
  <div class="names">${Array.from({length:count},(_,i)=>`<label>${avatar(i)}<input data-name="${i}" value="${esc(names[i]??'')}" placeholder="${defaults(i,teams)}" aria-label="${defaults(i,teams)}" maxlength="18" autocomplete="off"></label>`).join('')}</div>
  <div><h3>Вопросов до финала</h3><div class="choices lengths">${[15,30,60].map((n,i)=>option('length',n,'<b>'+n+'</b><small>'+['15–25','30–45','60–90'][i]+' мин</small>',n===total)).join('')}</div>
  <small>${total===60?'Все 12 тем, два раунда.':total===30?'6 случайных тем, один раунд.':'3 случайные темы, один раунд.'} Финал со ставками.</small></div>
- <div><div class="line order"><h3>Кто выбирает?</h3><div class="switch">${option('order',0,'Кто угадал',!rotate)}${option('order',1,'По очереди',rotate)}</div></div>
- <small>${rotate?'Выборов на '+(teams?'команду':'игрока')+' — '+turns+'. ':''}Отвечать могут все.</small></div>
+ <div><h3 id="orderTitle">Кто выбирает следующий вопрос?</h3>
+ <div class="choices order" role="group" aria-labelledby="orderTitle">
+ ${option('order',0,'<b>Правильно ответивший</b><small>Кто угадал, тот и выбирает. Если никто не угадал, ход остаётся у того, кто выбирал.</small>',!rotate)}
+ ${option('order',1,'<b>Все по очереди</b><small>Ход переходит по кругу после каждого вопроса, даже если никто не угадал.</small>',rotate)}
+ </div><small>На обычные вопросы могут отвечать все.${rotate?' Выборов на '+(teams?'команду':'игрока')+' — '+turns+'.':''}</small></div>
  <div><div id="error" role="alert"></div>
  ${btn('begin',(active?'Начать новую игру':'Начать игру'),'primary launch')}
  ${active||form.returnable?'<div class="return">'+btn('back','Вернуться к игре')+(canRename?btn('rename','Сохранить имена'):'')+'</div>':''}</div>

@@ -14,7 +14,8 @@ function lobbyView(){
  return '<h2>Настройка игры</h2>'+row(select('mode',[[0,'Игроки'],[1,'Команды']],+f.teams),select('count',Array.from({length:7},(_,i)=>[i+2,i+2]),f.count))+
  '<div class="grid">'+Array.from({length:f.count},(_,i)=>'<input data-name="'+i+'" maxlength="18" value="'+esc(f.names[i]||'')+'" placeholder="'+(f.teams?'Команда ':'Игрок ')+(i+1)+'">').join('')+'</div>'+
  '<label>Вопросов до финала</label>'+select('total',[[15,'15 · 3 темы'],[30,'30 · 6 тем'],[60,'60 · 12 тем']],f.total)+
- '<label>Кто выбирает?</label>'+select('rotate',[[0,'Кто угадал'],[1,'По очереди']],+f.rotate)+
+ '<label for="rotate">Кто выбирает следующий вопрос?</label>'+select('rotate',[[0,'Правильно ответивший'],[1,'Все по очереди']],+f.rotate)+
+ '<small>'+(f.rotate?'Ход переходит по кругу после каждого вопроса, даже если никто не угадал.':'Кто угадал, тот и выбирает. Если никто не угадал, ход остаётся у того, кто выбирал.')+' На обычные вопросы могут отвечать все.</small>'+
  '<div class="tools">'+button('begin',model.active?'Начать новую игру':'Начать игру','gold')+'</div>'+
  (can('rename')&&f.count===model.form.count&&f.teams===model.form.teams?button('rename','Сохранить только имена'):'')+
  (can('back')?button('back','Вернуться к игре'):'')
@@ -62,8 +63,12 @@ function notice(status,title,text){
  $('remote').innerHTML='<section><h1>'+esc(title)+'</h1><p>'+esc(text)+'</p></section>'
 }
 function display(msg){
- if(!msg){token=null;sessionStorage.removeItem('host');return notice('Нет доступа','Сканируйте новый QR-код','На компьютере откройте «Ведущему».')}
- if(msg.code)return notice('Сверка кода',msg.code,'Подтвердите совпадение на компьютере в окне «Ведущему».')
+ if(!msg){token=null;sessionStorage.removeItem('host');sessionStorage.removeItem('hostBoot');return notice('Нет доступа','Сканируйте новый QR-код','На компьютере откройте «Ведущему».')}
+ if(msg.reconnecting)return notice('Переподключение','Ждём экран игры','Оставьте игру открытой на компьютере. Пульт подключится автоматически.')
+ if(msg.boot)sessionStorage.hostBoot=msg.boot
+ if(msg.code){
+  return notice('Сверка кода',msg.code,'Подтвердите совпадение на компьютере в окне «Ведущему».')
+ }
  if(!msg.live||!msg.state?.rev)return notice('Нет связи','Ждём компьютер','Оставьте вкладку игры открытой на экране.')
  $('state').textContent='● Подключено'
  const m=msg.state
@@ -94,13 +99,13 @@ async function update(){
  try{
   if(invite){
    const join=await request('join',{invite})
-   if(join){token=join.token;sessionStorage.setItem('host',token)}
+   if(join){token=join.token;sessionStorage.setItem('host',token);sessionStorage.hostBoot=join.boot}
    history.replaceState(null,'','/phone')
    invite=''
   }
-  const msg=token?await request('current',{token}):null
+  const msg=token?await request('current',{token,boot:sessionStorage.hostBoot}):null
   if(n===epoch)display(msg)
- }catch{if(n===epoch)notice('Нет связи','Восстанавливаем связь…','Проверьте интернет. Если игра была перезапущена, отсканируйте новый QR-код.')}
+ }catch{if(n===epoch)notice('Нет связи','Восстанавливаем связь…','Проверьте интернет. Пульт повторит подключение автоматически.')}
  finally{reading=false}
 }
 document.addEventListener('input',e=>{
@@ -137,7 +142,8 @@ document.addEventListener('click',async e=>{
  try{
   const result=await request('command',{token,action,data,rev:model.rev})
   if(result?.error)$('error').textContent=result.error
-  if(result?.state||!result)display(result)
+  if(result?.state)display(result)
+  if(!result)$('error').textContent='Нет подтверждения. Сверьте счёт перед повтором.'
  }catch{$('error').textContent='Нет подтверждения. Сверьте счёт перед повтором.'}
  finally{sending=false;update()}
 })

@@ -1,4 +1,5 @@
 const random=()=>crypto.randomUUID()
+const boot=random()
 const valid=v=>typeof v==='string'&&/^[a-f0-9-]{36}$/.test(v)
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}})
 const deny=()=>json({},403)
@@ -18,14 +19,15 @@ export async function relay(req,db){
   if(!valid(b.invite))return deny()
   const key=random(),code=String(1000+crypto.getRandomValues(new Uint32Array(1))[0]%9000)
   const r=await query('UPDATE rooms SET token=?,code=?,invite=NULL,expires=? WHERE invite=? AND expires>? RETURNING code',key,code,now+90000,b.invite,now).first()
-  return r?json({code,token:key}):deny()
+  return r?json({code,token:key,boot}):deny()
  }
  if(route==='current'||route==='command'){
   if(!valid(token))return deny()
   const read=()=>query('SELECT code,state,seen,ack FROM rooms WHERE token=? AND expires>?',token,Date.now()).first()
   if(route==='current'){
    const r=await read()
-   return !r?deny():r.code?json({code:r.code}):json(stateOf(r))
+   if(!r)return valid(b.boot)&&b.boot!==boot?json({reconnecting:true}):deny()
+   return r.code?json({code:r.code}):json({...stateOf(r),boot})
   }
   if(typeof b.action!=='string'||b.action.length>40||typeof b.rev!=='string'||raw.length>2000)return deny()
   const id=random(),cmd=JSON.stringify({id,action:b.action,rev:b.rev,data:b.data})
@@ -52,21 +54,26 @@ export async function relay(req,db){
  }
  if(route==='allow'){
   if(typeof b.code!=='string')return deny()
-  const r=await query('UPDATE rooms SET code=NULL,expires=? WHERE screen=? AND code=? AND expires>? RETURNING expires',ttl,screen,b.code,now).first()
-  return r?json({paired:true}):deny()
+  const r=await query('UPDATE rooms SET code=NULL,expires=? WHERE screen=? AND code=? AND expires>? RETURNING token',ttl,screen,b.code,now).first()
+  return r?json({paired:true,token:r.token,boot}):deny()
  }
  if(route==='status'){
   const r=await query('SELECT code,invite,token FROM rooms WHERE screen=? AND expires>?',screen,now).first()
-  return json(r?{code:r.code,invite:r.invite,paired:!!r.token&&!r.code}:{})
+  const paired=!!r?.token&&!r.code
+  return json(r?{code:r.code,invite:r.invite,paired,...(paired?{token:r.token,boot}:{})}:{})
  }
  if(route==='sync'){
   const where=' WHERE screen=? AND code IS NULL AND token IS NOT NULL AND expires>?'
   let r
   if(b.state&&typeof b.state.rev==='string'){
    const ack=valid(b.ack?.id)?b.ack:null
+   // Only the screen republishes state. Never replace a pending or existing pairing.
+   if(valid(b.boot)&&b.boot!==boot&&valid(token)){
+    await query('INSERT OR IGNORE INTO rooms(screen,token,expires) VALUES(?,?,?)',screen,token,ttl).run()
+   }
    r=await query("UPDATE rooms SET seen=?,expires=?,state=?,rev=?,ack=?,cmd=CASE WHEN json_extract(cmd,'$.id')=? THEN NULL ELSE cmd END"+where+" RETURNING cmd,sent",now,ttl,JSON.stringify(b.state),b.state.rev,JSON.stringify(ack),ack?.id??null,screen,now).first()
   }else r=await query('SELECT cmd,sent FROM rooms'+where,screen,now).first()
-  return json({paired:!!r,command:r?.sent>now-3500?JSON.parse(r.cmd):null})
+  return json({paired:!!r,boot,command:r?.sent>now-3500?JSON.parse(r.cmd):null})
  }
  return deny()
 }

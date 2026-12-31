@@ -105,7 +105,11 @@ dialog hr{border:0;border-top:1px solid var(--stroke);margin:18px 0 10px}
 .line{justify-content:space-between;flex-wrap:wrap}
 .config h2{font-size:clamp(25px,2.5vw,39px);margin:0;letter-spacing:-.045em}
 .config h3{margin:0 0 10px;font-size:17px}
-.order h3{margin:0}
+.choices.order{align-items:stretch}
+.choices.order button{flex-direction:column;justify-content:flex-start;align-items:flex-start;text-align:left;font-size:16px;gap:0;padding:10px 12px}
+.choices.order small{margin-top:4px;color:#c9cbe3}
+.order .chosen b::before{content:'✓ ';color:var(--yellow)}
+@media(max-width:550px){.order{flex-direction:column}}
 .switch{padding:4px;background:#1a1b31;border-radius:12px;gap:0}
 .switch button{padding:8px 13px;border:0;color:#b9bdd9;font-size:15px;border-radius:9px}
 .switch .chosen{color:#fff;background:#47436c}
